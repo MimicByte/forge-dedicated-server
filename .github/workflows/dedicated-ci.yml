@@ -74,6 +74,12 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/dedicated-server' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: test-and-package
+    # A push and the sync's dispatch can test two commits at once. Publish one
+    # at a time, and only the branch tip, so an older commit finishing last
+    # cannot replace :latest or delete the release the newer run is uploading.
+    concurrency:
+      group: dedicated-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
@@ -82,13 +88,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check this commit is still the branch tip
+        id: tip
+        run: |
+          tip=$(git ls-remote origin refs/heads/dedicated-server | cut -f1)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping publish: dedicated-server moved to $tip; its own run publishes it."
+          fi
+
       - name: Download tested distribution
+        if: steps.tip.outputs.current == 'true'
         uses: actions/download-artifact@v4
         with:
           name: forge-dedicated-${{ github.sha }}
           path: release
 
       - name: Prepare container build context
+        if: steps.tip.outputs.current == 'true'
         run: |
           mkdir -p image/forge-server-bin
           tar -xzf release/forge-server-bin.tar.gz -C image/forge-server-bin
@@ -96,6 +115,7 @@ jobs:
           cp forge-server/Dockerfile.runtime image/Dockerfile
 
       - name: Log in to GHCR
+        if: steps.tip.outputs.current == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -103,10 +123,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Normalize image name
+        if: steps.tip.outputs.current == 'true'
         id: image
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push dedicated image
+        if: steps.tip.outputs.current == 'true'
         uses: docker/build-push-action@v6
         with:
           context: image
@@ -117,6 +139,7 @@ jobs:
             ${{ steps.image.outputs.name }}:latest
 
       - name: Update daily snapshot release
+        if: steps.tip.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SNAPSHOT_TAG: dedicated-daily-snapshot
@@ -139,6 +162,7 @@ jobs:
           gh release upload "$SNAPSHOT_TAG" release/forge-server-bin.tar.gz --clobber
 
       - name: Keep five container image versions
+        if: steps.tip.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PACKAGE_NAME: ${{ github.event.repository.name }}
