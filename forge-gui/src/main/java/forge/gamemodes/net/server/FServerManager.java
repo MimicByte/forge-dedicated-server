@@ -326,13 +326,18 @@ public final class FServerManager implements IHasForgeLog, HostingServer.Server 
             // Bind and start to accept incoming connections.
             listeningChannel = b.bind(port).sync().channel();
             final ChannelFuture ch = listeningChannel.closeFuture();
+            final EventLoopGroup boss = bossGroup;
             new Thread(() -> {
                 try {
                     ch.sync();
                 } catch (final InterruptedException e) {
                     netLog.error(e, "Server channel error");
                 } finally {
-                    if (!finalShutdown) { stopServer(); }
+                    // A shutting-down group means stopServer closed the channel, and the server may since have restarted.
+                    // shutdownDedicated closes the channel before stopping the groups and stops the server itself.
+                    if (!finalShutdown && !boss.isShuttingDown()) {
+                        stopServer();
+                    }
                 }
             }).start();
             if (startUPnP) {
