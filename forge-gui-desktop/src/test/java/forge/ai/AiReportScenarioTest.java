@@ -1695,6 +1695,16 @@ public class AiReportScenarioTest extends AITest {
                     final boolean pays = new forge.ai.ability.TapAi().willPayUnlessCost(c.ai, re, AbilityUtils.calculateUnlessCost(re, "PayLife<2>", false), false, null);
                     return pays == false ? null : "the AI " + (pays ? "paid" : "did not pay") + " 2 life for the Sacred Foundry (life " + c.ai.getLife() + ")";
                 }));
+        // 12929 (again): an opposing creature is no target for Rancor, so the shockland must still enter tapped
+        l.add(new Scenario("12929-aura-opp-creature-only", "Rancor and a 2-drop in hand, only the opponent has a creature: the shockland enters tapped", Fid.APPROX, M1, true,
+                c -> { c.bf("Mountain", 2, c.ai); c.bf("Birds of Paradise", c.opp); c.hand("Rancor", c.ai); c.hand("Sacred Foundry", c.ai); },
+                c -> {
+                    final Card land = c.ai.getCardsIn(ZoneType.Hand).stream().filter(k -> k.getName().equals("Sacred Foundry")).findFirst().get();
+                    final SpellAbility re = land.getReplacementEffects().get(0).ensureAbility();
+                    re.setActivatingPlayer(c.ai);
+                    final boolean pays = new forge.ai.ability.TapAi().willPayUnlessCost(c.ai, re, AbilityUtils.calculateUnlessCost(re, "PayLife<2>", false), false, null);
+                    return pays == false ? null : "the AI paid 2 life for the Sacred Foundry (life " + c.ai.getLife() + ")";
+                }));
         // 12986: Malevolent Rumble's Spawn pays for a second spell, so the third Overgrown Tomb is worth the two life
         l.add(new Scenario("12986-rumble-shockland", "Two Tombs and Malevolent Rumble with Emperor of Bones in hand: the third Tomb is worth two life", Fid.APPROX, M1, true,
                 c -> { c.bf("Overgrown Tomb", 2, c.ai); c.hand("Malevolent Rumble", c.ai); c.hand("Emperor of Bones", c.ai); c.hand("Overgrown Tomb", c.ai); },
@@ -1709,6 +1719,35 @@ public class AiReportScenarioTest extends AITest {
                 M1, true, "Malevolent Rumble", c -> {
                     c.bf("Overgrown Tomb", 3, c.ai); c.hand("Malevolent Rumble", c.ai); c.hand("Emperor of Bones", c.ai);
                     c.lib("Forest", 4, c.ai);
+                }));
+        // a curse Aura (Pacifism: AttachAILogic Curse, no IsCurse parameter) goes on an opponent's creature, a buff Aura on the AI's own
+        l.add(new Scenario("aura-curse-opp-creature", "Pacifism in hand and an opposing creature: the shockland is worth the two life", Fid.APPROX, M1, true,
+                c -> { c.bf("Mountain", c.ai); c.bf("Birds of Paradise", c.opp); c.hand("Pacifism", c.ai); c.hand("Sacred Foundry", c.ai); },
+                c -> {
+                    final Card land = c.ai.getCardsIn(ZoneType.Hand).stream().filter(k -> k.getName().equals("Sacred Foundry")).findFirst().get();
+                    final SpellAbility re = land.getReplacementEffects().get(0).ensureAbility();
+                    re.setActivatingPlayer(c.ai);
+                    final boolean pays = new forge.ai.ability.TapAi().willPayUnlessCost(c.ai, re, AbilityUtils.calculateUnlessCost(re, "PayLife<2>", false), false, null);
+                    return pays == true ? null : "the AI " + (pays ? "paid" : "did not pay") + " 2 life for the Sacred Foundry (life " + c.ai.getLife() + ")";
+                }));
+        // a hexproof creature matches Pacifism's ValidTgts but cannot be targeted, so it is no reason to pay for the shockland
+        l.add(new Scenario("aura-curse-opp-hexproof-only", "Pacifism in hand and only an opposing hexproof creature: the shockland enters tapped", Fid.APPROX, M1, true,
+                c -> { c.bf("Mountain", c.ai); c.bf("Gladecover Scout", c.opp); c.hand("Pacifism", c.ai); c.hand("Sacred Foundry", c.ai); },
+                c -> {
+                    final Card land = c.ai.getCardsIn(ZoneType.Hand).stream().filter(k -> k.getName().equals("Sacred Foundry")).findFirst().get();
+                    final SpellAbility re = land.getReplacementEffects().get(0).ensureAbility();
+                    re.setActivatingPlayer(c.ai);
+                    final boolean pays = new forge.ai.ability.TapAi().willPayUnlessCost(c.ai, re, AbilityUtils.calculateUnlessCost(re, "PayLife<2>", false), false, null);
+                    return pays == false ? null : "the AI paid 2 life for the Sacred Foundry to cast Pacifism on a hexproof creature (life " + c.ai.getLife() + ")";
+                }));
+        l.add(new Scenario("aura-curse-own-creature-only", "Pacifism in hand and only an own creature: it is no reason to pay for the shockland", Fid.APPROX, M1, true,
+                c -> { c.bf("Mountain", c.ai); c.bf("Birds of Paradise", c.ai); c.hand("Pacifism", c.ai); c.hand("Sacred Foundry", c.ai); },
+                c -> {
+                    final Card land = c.ai.getCardsIn(ZoneType.Hand).stream().filter(k -> k.getName().equals("Sacred Foundry")).findFirst().get();
+                    final SpellAbility re = land.getReplacementEffects().get(0).ensureAbility();
+                    re.setActivatingPlayer(c.ai);
+                    final boolean pays = new forge.ai.ability.TapAi().willPayUnlessCost(c.ai, re, AbilityUtils.calculateUnlessCost(re, "PayLife<2>", false), false, null);
+                    return pays == false ? null : "the AI " + (pays ? "paid" : "did not pay") + " 2 life for the Sacred Foundry (life " + c.ai.getLife() + ")";
                 }));
         // 12982: a spell that only aims at the AI's own permanents is no reason to pay for the land
         l.add(new Scenario("12982-ephemerate-fountain", "Hallowed Fountain and Ephemerate on turn one with no creature: the Fountain enters tapped", Fid.APPROX, M1, true,
@@ -3371,6 +3410,12 @@ public class AiReportScenarioTest extends AITest {
         l.add(new Scenario("13111-phelia-own-etb-first", "Phelia does not attack into a Hill Giant when her trigger would blink her own Elvish Visionary instead", Fid.APPROX, "COMBAT_DECLARE_ATTACKERS", true,
                 c -> { c.bf("Phelia, Exuberant Shepherd", c.ai); c.bf("Elvish Visionary", c.ai); c.bf("Hill Giant", c.opp); },
                 c -> c.attackers().stream().anyMatch(a -> a.getName().startsWith("Phelia")) ? "AI attacked with Phelia, counting on an exile that goes to Elvish Visionary" : null));
+        // #13104: with only two-drops in hand the tapped shockland and Dryad Arbor are equal on mana; the sick Arbor goes first
+        l.add(play("13104-dryad-arbor-first", "Ledgewalker, Daybreak Coronet, Dryad Arbor, Horizon Canopy and Temple Garden in hand on turn one", Fid.APPROX,
+                M1, true, "Dryad Arbor", c -> {
+                    c.hand("Silhana Ledgewalker", c.ai); c.hand("Daybreak Coronet", c.ai); c.hand("Dryad Arbor", c.ai);
+                    c.hand("Horizon Canopy", c.ai); c.hand("Temple Garden", c.ai);
+                }));
         // #13125: Domain wants basic land types, a fetch or a land drop that adds none is a wasted one - but not at the cost of the colour a spell in hand is waiting for
         l.add(new Scenario("13125-domain-fetch", "Arid Mesa fetches Indatha Triome (a new basic type) with Leyline Binding in hand, not Temple Garden (nothing new)", Fid.EXACT, M1, true,
                 c -> { c.bf("Lush Portico", c.ai); c.bf("Arid Mesa", c.ai); c.hand("Leyline Binding", c.ai); c.lib("Temple Garden", c.ai); c.lib("Indatha Triome", c.ai); c.lib("Plains", c.ai); },
@@ -4082,6 +4127,104 @@ public class AiReportScenarioTest extends AITest {
         final Card host = addCard("Master Decoy", ai); // {W},{T}: tap target creature
         AssertJUnit.assertTrue("an ability that does not sacrifice its host may still target it",
                 targetsOffered(firstActivatedAbility(host, ai)).contains(host));
+    }
+
+    /**
+     * Report: the AI repeatedly tapped Glissa Sunseeker to destroy artifacts with a non-zero mana value without any mana in
+     * its pool, so nothing happened. The script is AI:RemoveDeck:All, which left the play to Flat Monte Carlo's discovery.
+     */
+    @Test
+    public void glissaSunseekerIsNotDiscoveredWithoutMatchingUnspentMana() {
+        final Game game = initAndCreateGame();
+        final Player opp = game.getPlayers().get(0);
+        final Player ai = game.getPlayers().get(1);
+        final Card glissa = addCard("Glissa Sunseeker", ai);
+        glissa.setSickness(false);
+        final Card icy = addCard("Icy Manipulator", opp);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+
+        final SpellAbility destroy = firstActivatedAbility(glissa, ai);
+        destroy.getTargets().add(icy);
+        final AiController controller = ((PlayerControllerAi) ai.getController()).getAi();
+        AssertJUnit.assertFalse("an empty pool cannot destroy a permanent of mana value 4",
+                controller.isLegalDiscovery(destroy, AiPlayDecision.ConditionsNotMet));
+    }
+
+    /** An empty pool matches mana value 0: the Mox is a legal discovery, and the aim is the Mox, not the Icy Manipulator. */
+    @Test
+    public void glissaSunseekerIsDiscoveredWhenUnspentManaMatches() {
+        final Game game = initAndCreateGame();
+        final Player opp = game.getPlayers().get(0);
+        final Player ai = game.getPlayers().get(1);
+        final Card glissa = addCard("Glissa Sunseeker", ai);
+        glissa.setSickness(false);
+        addCard("Icy Manipulator", opp);
+        final Card mox = addCard("Mox Pearl", opp);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+
+        final SpellAbility destroy = firstActivatedAbility(glissa, ai);
+        final AiController controller = ((PlayerControllerAi) ai.getController()).getAi();
+        AssertJUnit.assertTrue("an empty pool destroys a permanent of mana value 0",
+                controller.isLegalDiscovery(destroy, AiPlayDecision.ConditionsNotMet));
+        AssertJUnit.assertSame(mox, destroy.getTargets().getFirstTargetedCard());
+    }
+
+    /** Darksteel Relic matches an empty pool but is indestructible: nothing would happen, so Glissa stays untapped. */
+    @Test
+    public void glissaSunseekerIsNotDiscoveredForAnIndestructibleArtifact() {
+        final Game game = initAndCreateGame();
+        final Player opp = game.getPlayers().get(0);
+        final Player ai = game.getPlayers().get(1);
+        final Card glissa = addCard("Glissa Sunseeker", ai);
+        glissa.setSickness(false);
+        addCard("Darksteel Relic", opp);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+
+        final SpellAbility destroy = firstActivatedAbility(glissa, ai);
+        final AiController controller = ((PlayerControllerAi) ai.getController()).getAi();
+        AssertJUnit.assertFalse("an indestructible artifact cannot be destroyed",
+                controller.isLegalDiscovery(destroy, AiPlayDecision.ConditionsNotMet));
+    }
+
+    /** Tormod's Crypt matches an empty pool, but its controller can sacrifice it in response, for free. */
+    @Test
+    public void glissaSunseekerIsNotDiscoveredForASacrificableArtifact() {
+        final Game game = initAndCreateGame();
+        final Player opp = game.getPlayers().get(0);
+        final Player ai = game.getPlayers().get(1);
+        final Card glissa = addCard("Glissa Sunseeker", ai);
+        glissa.setSickness(false);
+        addCard("Tormod's Crypt", opp);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+
+        final SpellAbility destroy = firstActivatedAbility(glissa, ai);
+        final AiController controller = ((PlayerControllerAi) ai.getController()).getAi();
+        AssertJUnit.assertFalse("the artifact can be sacrificed in response",
+                controller.isLegalDiscovery(destroy, AiPlayDecision.ConditionsNotMet));
+    }
+
+    /** The same report, through the AI's own choice of what to play. */
+    @Test
+    public void glissaSunseekerIsNotActivatedWithoutMatchingUnspentMana() {
+        final Game game = initAndCreateGame();
+        game.AI_FLAT_MONTE_CARLO = true;
+        final Player opp = game.getPlayers().get(0);
+        final Player ai = game.getPlayers().get(1);
+        final Card glissa = addCard("Glissa Sunseeker", ai);
+        glissa.setSickness(false);
+        addCard("Icy Manipulator", opp);
+        fillLibrary(ai, 20); // rollouts must not deck anyone
+        fillLibrary(opp, 20);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        game.getAction().checkStateEffects(true);
+
+        final List<SpellAbility> plays = ((PlayerControllerAi) ai.getController()).getAi().chooseSpellAbilityToPlay();
+        AssertJUnit.assertTrue("Glissa Sunseeker is tapped for nothing: " + plays,
+                plays == null || plays.stream().noneMatch(sa -> glissa.equals(sa.getHostCard())));
     }
 
     @AfterClass
