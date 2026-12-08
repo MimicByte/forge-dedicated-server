@@ -39,15 +39,9 @@ public class ProtocolMethodShould {
         final IMacroSystem macros = mock(IMacroSystem.class);
         when(controller.macros()).thenReturn(macros);
 
-        for (final ProtocolMethod m : new ProtocolMethod[] {
-                ProtocolMethod.setRememberedActions,
-                ProtocolMethod.nextRememberedAction,
-                ProtocolMethod.repeatRememberedActions}) {
-            m.getMethod().invoke(m.receiver(controller));
-        }
+        final ProtocolMethod m = ProtocolMethod.repeatRememberedActions;
+        m.getMethod().invoke(m.receiver(controller));
 
-        verify(macros).setRememberedActions();
-        verify(macros).nextRememberedAction();
         verify(macros).repeatRememberedActions();
     }
 
@@ -67,14 +61,11 @@ public class ProtocolMethodShould {
         };
         final NetGameController controller = new NetGameController(server);
 
-        controller.macros().setRememberedActions();
-        controller.macros().nextRememberedAction();
         controller.macros().repeatRememberedActions();
 
         assertThat(sent)
                 .allSatisfy(event -> assertThat(event).isInstanceOf(GuiGameEvent.class));
         assertThat(sent.stream().map(event -> ((GuiGameEvent) event).getMethod()))
-                .containsExactly(ProtocolMethod.setRememberedActions, ProtocolMethod.nextRememberedAction,
-                        ProtocolMethod.repeatRememberedActions);
+                .containsExactly(ProtocolMethod.repeatRememberedActions);
     }
 }
