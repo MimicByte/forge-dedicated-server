@@ -320,18 +320,27 @@ public class DeckgenUtil {
         return deck;
     }
 
+    /** Follows the format's deck size and singleton rule, and leaves out cards that have their own copy limit or points. */
+    public static Deck buildFormatColorDeck(List<String> selection, GameFormat format, boolean forAi) {
+        return buildColorDeck(selection, format.getFilterPrinted().and(card -> !format.isLimited(card) && DeckFormat.canHaveSpecificNumberInDeck(card) == null),
+                Math.max(60, format.getMinMainDeckSize()), format.isSingleton(), forAi);
+    }
+
     /**
      * @param selection {@link java.lang.String} array
      * @return {@link forge.deck.Deck}
      */
     public static Deck buildColorDeck(List<String> selection, Predicate<PaperCard> formatFilter, boolean forAi) {
+        return buildColorDeck(selection, formatFilter, 60, false, forAi);
+    }
+    private static Deck buildColorDeck(List<String> selection, Predicate<PaperCard> formatFilter, int size, boolean singleton, boolean forAi) {
         try {
             final Deck deck;
             String deckName = null;
 
             DeckGeneratorBase gen = null;
             CardDb cardDb = FModel.getMagicDb().getCommonCards();
-            if (formatFilter == null){
+            if (formatFilter == null) {
                 if (selection.size() == 1) {
                     gen = new DeckGeneratorMonoColor(cardDb, DeckFormat.Constructed, selection.get(0));
                 }
@@ -345,7 +354,7 @@ public class DeckgenUtil {
                     gen = new DeckGenerator5Color(cardDb, DeckFormat.Constructed);
                     deckName = "5 colors";
                 }
-            }else {
+            } else {
                 if (selection.size() == 1) {
                     gen = new DeckGeneratorMonoColor(cardDb, DeckFormat.Constructed, formatFilter, selection.get(0));
                 } else if (selection.size() == 2) {
@@ -357,9 +366,9 @@ public class DeckgenUtil {
                     deckName = "5 colors";
                 }
             }
-            gen.setSingleton(FModel.getPreferences().getPrefBoolean(FPref.DECKGEN_SINGLETONS));
+            gen.setSingleton(singleton || FModel.getPreferences().getPrefBoolean(FPref.DECKGEN_SINGLETONS));
             gen.setUseArtifacts(!FModel.getPreferences().getPrefBoolean(FPref.DECKGEN_ARTIFACTS));
-            final CardPool cards = gen.getDeck(60, forAi);
+            final CardPool cards = gen.getDeck(size, forAi);
 
             if (null == deckName) {
                 deckName = Lang.joinHomogenous(List.of(selection));
@@ -375,7 +384,7 @@ public class DeckgenUtil {
         catch (Exception e) {
             e.printStackTrace();
         }
-        return buildColorDeck(selection, formatFilter, forAi); //try again if previous color deck couldn't be generated
+        return buildColorDeck(selection, formatFilter, size, singleton, forAi); //try again if previous color deck couldn't be generated
     }
 
     public static QuestEvent getQuestEvent(final String name) {
@@ -658,7 +667,6 @@ public class DeckgenUtil {
     public static Deck generateRandomCommanderDeck(PaperCard commander, DeckFormat format, boolean forAi, boolean isCardGen) {
         return generateRandomCommanderDeck(commander, format, forAi, isCardGen, FModel.getPreferences().getPrefInt(ForgePreferences.FPref.DECKGEN_MAXIMUM_COMMANDER_BRACKET));
     }
-
     /** Generate a random Commander deck with an optional maximum bracket. */
     public static Deck generateRandomCommanderDeck(PaperCard commander, DeckFormat format, boolean forAi, boolean isCardGen, int maxBracket) {
         final Deck deck;
