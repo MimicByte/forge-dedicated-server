@@ -276,7 +276,9 @@ public class DeckgenUtil {
         //Add keycard
         List<PaperCard> playsetList = new ArrayList<>();
         int keyCardCount=4;
-        if(card.getRules().getMainPart().getManaCost().getCMC()>7){
+        if(format.getRestrictedCards().contains(card.getName())){
+            keyCardCount=1;
+        }else if(card.getRules().getMainPart().getManaCost().getCMC()>7){
             keyCardCount=1+MyRandom.getRandom().nextInt(4);
         }else if(card.getRules().getMainPart().getManaCost().getCMC()>5){
             keyCardCount=2+MyRandom.getRandom().nextInt(3);
@@ -320,9 +322,9 @@ public class DeckgenUtil {
         return deck;
     }
 
-    /** Follows the format's deck size and singleton rule, and leaves out cards that have their own copy limit or points. */
+    /** Follows the format's deck size and singleton rule, and leaves out cards the format restricts or gives points. */
     public static Deck buildFormatColorDeck(List<String> selection, GameFormat format, boolean forAi) {
-        return buildColorDeck(selection, format.getFilterPrinted().and(card -> !format.isLimited(card) && DeckFormat.canHaveSpecificNumberInDeck(card) == null),
+        return buildColorDeck(selection, format.getFilterPrinted().and(card -> !format.isLimited(card)),
                 Math.max(60, format.getMinMainDeckSize()), format.isSingleton(), forAi);
     }
 
@@ -708,7 +710,7 @@ public class DeckgenUtil {
                 selectedPartner = getRandomPartnerCommander(preSelectedCards, commander, format);
             }
             if (selectedPartner != null) {
-                preSelectedCards.removeAll(StaticData.instance().getCommonCards().getAllCards(selectedPartner));
+                preSelectedCards.removeIf(PaperCardPredicates.name(selectedPartner.getName()));
             }
 
             //randomly remove cards
@@ -731,7 +733,7 @@ public class DeckgenUtil {
                 ++i;
             }
             preSelectedCards.removeAll(toRemove);
-            preSelectedCards.removeAll(StaticData.instance().getCommonCards().getAllCards(commander));
+            preSelectedCards.removeIf(PaperCardPredicates.name(commander.getName()));
             preSelectedCards = limitCardsToCommanderBracket(preSelectedCards, commander, selectedPartner, maxBracket);
         } else {
             IDeckGenPool cardDb = FModel.getMagicDb().getCommonCards();
