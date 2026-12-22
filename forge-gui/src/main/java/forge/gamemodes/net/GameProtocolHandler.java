@@ -156,11 +156,17 @@ public abstract class GameProtocolHandler<T> extends ChannelInboundHandlerAdapte
                 // Queue instead of invoking inline: this keeps the event loop
                 // responsive while preserving the inbound order for this channel.
                 ctx.executor().execute(toRun);
-            } else if (shouldDispatchToGuiThread(protocolMethod)) {
-                FThreads.invokeInEdtNowOrLater(toRun);
             } else {
-                FThreads.invokeInBackgroundThread(toRun);
+                dispatch(protocolMethod, toRun);
             }
+        }
+    }
+
+    protected void dispatch(final ProtocolMethod protocolMethod, final Runnable toRun) {
+        if (shouldDispatchToGuiThread(protocolMethod)) {
+            FThreads.invokeInEdtNowOrLater(toRun);
+        } else {
+            FThreads.invokeInBackgroundThread(toRun);
         }
     }
 
