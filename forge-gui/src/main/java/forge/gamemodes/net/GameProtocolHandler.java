@@ -157,12 +157,12 @@ public abstract class GameProtocolHandler<T> extends ChannelInboundHandlerAdapte
                 // responsive while preserving the inbound order for this channel.
                 ctx.executor().execute(toRun);
             } else {
-                dispatch(protocolMethod, toRun);
+                dispatch(ctx, protocolMethod, toRun);
             }
         }
     }
 
-    protected void dispatch(final ProtocolMethod protocolMethod, final Runnable toRun) {
+    protected void dispatch(final ChannelHandlerContext ctx, final ProtocolMethod protocolMethod, final Runnable toRun) {
         if (shouldDispatchToGuiThread(protocolMethod)) {
             FThreads.invokeInEdtNowOrLater(toRun);
         } else {
