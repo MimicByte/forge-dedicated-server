@@ -17,6 +17,7 @@ import forge.model.FModel;
 import forge.player.PlayerControllerHuman;
 import forge.player.PlayerZoneUpdate;
 import forge.player.PlayerZoneUpdates;
+import forge.sound.EventVisualizer;
 import forge.sound.SoundSystem;
 import forge.util.Lang;
 import forge.util.Localizer;
@@ -24,9 +25,10 @@ import forge.util.Localizer;
 import java.util.*;
 import java.util.Map.Entry;
 
-public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
+public class FControlGameEventHandler implements IGameEventVisitor<Void> {
     private final PlayerControllerHuman humanController;
     private final IGuiGame matchController;
+    private final EventVisualizer sounds;
     private final Set<CardView> cardsUpdate = new HashSet<>();
     private final Set<CardView> cardsRefreshDetails = new HashSet<>();
     private final Set<PlayerView> livesUpdate = new HashSet<>();
@@ -43,11 +45,13 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
     public FControlGameEventHandler(final PlayerControllerHuman humanController0) {
         humanController = humanController0;
         matchController = humanController.getGui();
+        sounds = new EventVisualizer(matchController::isLocalPlayer);
     }
 
     public FControlGameEventHandler(final IGuiGame gui) {
         humanController = null;
         matchController = gui;
+        sounds = new EventVisualizer(matchController::isLocalPlayer);
     }
 
     private final Runnable processEvents = new Runnable() {
@@ -164,7 +168,7 @@ public class FControlGameEventHandler extends IGameEventVisitor.Base<Void> {
             // Mobile animations play their own sounds when they start.
             return;
         }
-        SoundSystem.instance.receiveEvent(ev);
+        SoundSystem.instance.receiveEvent(ev, sounds);
     }
 
     private Void processEvent() {
